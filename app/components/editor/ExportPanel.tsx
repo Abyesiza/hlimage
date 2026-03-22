@@ -12,6 +12,7 @@ const FORMATS = [
   { label: "PNG", value: "image/png" },
   { label: "WebP", value: "image/webp" },
   { label: "JPG", value: "image/jpeg" },
+  { label: "SVG", value: "image/svg+xml" },
 ];
 
 export function ExportPanel({ hasImage, onExport }: ExportPanelProps) {
@@ -44,7 +45,7 @@ export function ExportPanel({ hasImage, onExport }: ExportPanelProps) {
         </div>
 
         {/* Quality Slider */}
-        {format !== "image/png" && (
+        {format !== "image/png" && format !== "image/svg+xml" && (
           <div className="flex-1">
             <label className="block text-[10px] uppercase tracking-wider text-[var(--muted)] mb-2">
               Quality · {quality}%

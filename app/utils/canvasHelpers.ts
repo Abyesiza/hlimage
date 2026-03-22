@@ -80,6 +80,40 @@ export async function canvasToBlobUrl(
   return URL.createObjectURL(blob);
 }
 
+/** Convert canvas to SVG string using imagetracerjs (vectorization) */
+export async function canvasToSvg(canvas: HTMLCanvasElement): Promise<string> {
+  const ImageTracer = (await import("imagetracerjs")).default;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context not available");
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return ImageTracer.imagedataToSVG(imageData, {
+    numberofcolors: 64,
+    blurradius: 0,
+    blurdelta: 20,
+    strokewidth: 0,
+    scale: 1,
+    ltres: 1,
+    qtres: 1,
+    pathomit: 8,
+  });
+}
+
+/** Trigger a file download from a string or blob */
+function downloadFile(content: Blob | string, filename: string, mimeType: string) {
+  const blob =
+    typeof content === "string"
+      ? new Blob([content], { type: mimeType })
+      : content;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.download = filename;
+  link.href = url;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Export (download) a canvas as a file */
 export async function exportCanvas(
   canvas: HTMLCanvasElement,
@@ -87,19 +121,17 @@ export async function exportCanvas(
   quality: number = 0.92,
   filename?: string
 ): Promise<void> {
-  const blob = await canvasToBlob(canvas, format, quality);
-  const url = URL.createObjectURL(blob);
+  // SVG vectorization path
+  if (format === "image/svg+xml") {
+    const svgString = await canvasToSvg(canvas);
+    const name = filename || "image-studio-export.svg";
+    downloadFile(svgString, name, "image/svg+xml");
+    return;
+  }
 
+  // Raster export path
+  const blob = await canvasToBlob(canvas, format, quality);
   const ext = format.split("/")[1] || "png";
   const name = filename || `image-studio-export.${ext}`;
-
-  const link = document.createElement("a");
-  link.download = name;
-  link.href = url;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  // Delay revoke to ensure download starts
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadFile(blob, name, format);
 }
